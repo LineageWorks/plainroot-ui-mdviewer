@@ -1,0 +1,74 @@
+#pragma once
+
+#include <lattice/ui/mdviewer.h>
+
+#include <md4c.h>
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace lattice::ui::mdviewer {
+
+enum class node_kind {
+  document,
+  paragraph,
+  heading,
+  code_block,
+  quote,
+  unordered_list,
+  ordered_list,
+  list_item,
+  horizontal_rule,
+  table,
+  table_row,
+  table_cell,
+  admonition,
+};
+
+struct inline_run {
+  std::string text;
+  std::string uri;
+  uint32_t color = LATTICE_UI_COLOR_TEXT_PRIMARY;
+  uint32_t decorations = 0;
+};
+
+struct node {
+  node_kind kind = node_kind::document;
+  std::vector<node> children;
+  std::vector<inline_run> runs;
+  std::string literal;
+  std::string detail;
+  uint32_t level = 0;
+  uint32_t list_start = 1;
+  uint32_t table_columns = 0;
+  bool task_item = false;
+  bool task_checked = false;
+  bool table_header = false;
+};
+
+struct span_style {
+  std::string uri;
+  uint32_t color = LATTICE_UI_COLOR_TEXT_PRIMARY;
+  uint32_t decorations = 0;
+};
+
+struct parse_state {
+  node document;
+  std::vector<node*> block_stack;
+  std::vector<MD_BLOCKTYPE> block_types;
+  std::vector<span_style> span_stack;
+  lattice_ui_result_v1 failure = LATTICE_UI_RESULT_OK;
+};
+
+lattice_ui_result_v1 parse_markdown(const char *markdown, uint32_t length,
+                                    uint32_t extensions, node *document);
+bool valid_utf8(std::string_view input);
+std::string replacement_character();
+std::string decode_entity(std::string_view text);
+lattice_ui_widget *build_widget_tree(
+    lattice_ui_context *context, const node& document,
+    const lattice_ui_mdviewer_options_v1& options);
+
+}  // namespace lattice::ui::mdviewer
