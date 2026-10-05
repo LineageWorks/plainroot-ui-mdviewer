@@ -50,3 +50,7 @@ meson compile -C build-local
 
 MD4C is distributed under the MIT license. A system MD4C library is the normal
 runtime dependency; the source-directory option is intended for local builds.
+
+## License
+
+Copyright © 2026 Alexei Nasra. This project is licensed under the GNU General Public License, version 3 or any later version. See [LICENSE](LICENSE).
