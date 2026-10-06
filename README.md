@@ -16,6 +16,38 @@ Link activation is delegated to the application. The viewer does not open
 links, load image URLs, or resolve document-relative paths. The supplied source
 must be UTF-8 Markdown.
 
+## Styling
+
+Markdown widgets receive stable `lattice-md-*` style classes. These classes
+work with the stylesheet configured on the owning `lattice-ui` context, so an
+application can style Markdown with its normal theme-aware CSS subset. The
+classes include `lattice-md-document`, `lattice-md-heading` and
+`lattice-md-heading-1` through `lattice-md-heading-6`,
+`lattice-md-paragraph`, `lattice-md-list`, `lattice-md-list-ordered`,
+`lattice-md-list-unordered`, `lattice-md-list-item`,
+`lattice-md-list-item-content`, `lattice-md-list-marker`,
+`lattice-md-code-block`, `lattice-md-quote`, `lattice-md-admonition`,
+`lattice-md-admonition-title`, `lattice-md-table`, `lattice-md-table-cell`,
+`lattice-md-table-header`, and
+`lattice-md-horizontal-rule`.
+
+```css
+.lattice-md-heading-1 {
+  color: var(--lattice-color-primary);
+  background-color: var(--lattice-color-surface-variant);
+  border-radius: 8px;
+}
+
+.lattice-md-code-block {
+  background-color: var(--lattice-color-surface-variant);
+  border-radius: 8px;
+}
+```
+
+Stylesheets remain owned by the application and apply to the UI context.
+Markdown class names are prefixed to avoid colliding with ordinary application
+classes. Document-embedded CSS is not interpreted.
+
 ```c
 lattice_ui_widget *document = NULL;
 const char markdown[] = "# Hello\n\nA **Markdown** paragraph.";

@@ -1,5 +1,7 @@
 #include "markdown_internal.hpp"
 
+#include <lattice/ui/style.h>
+
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -15,6 +17,15 @@ using lattice::ui::mdviewer::node_kind;
 bool attach(lattice_ui_widget* parent, lattice_ui_widget* child) {
   return parent != nullptr && child != nullptr &&
       lattice_ui_widget_add_child_v1(parent, child) == LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_widget* with_classes(lattice_ui_widget* widget,
+                                std::string_view classes) {
+  if (widget == nullptr || lattice_ui_widget_set_style_classes_v1(
+          widget, classes.data(), static_cast<uint32_t>(classes.size())) !=
+          LATTICE_UI_RESULT_OK)
+    return nullptr;
+  return widget;
 }
 
 lattice_ui_widget* box(lattice_ui_context* context, uint32_t axis,
@@ -79,6 +90,9 @@ lattice_ui_widget* build_list_item(
   auto* body = box(context, LATTICE_UI_AXIS_VERTICAL, options.block_spacing,
                    1.0F);
   if (row == nullptr || marker_widget == nullptr || body == nullptr ||
+      with_classes(row, "lattice-md-list-item") == nullptr ||
+      with_classes(marker_widget, "lattice-md-list-marker") == nullptr ||
+      with_classes(body, "lattice-md-list-item-content") == nullptr ||
       !attach(row, marker_widget) || !attach(row, body))
     return nullptr;
   // MD4C omits paragraph callbacks for tight lists, leaving their inline
@@ -98,14 +112,18 @@ lattice_ui_widget* build_table(lattice_ui_context* context,
   auto* grid = lattice_ui_grid_create_v1(
       context, columns, options.block_spacing * 0.5F,
       options.block_spacing * 0.5F, 0.0F);
-  if (grid == nullptr) return nullptr;
+  if (with_classes(grid, "lattice-md-table") == nullptr) return nullptr;
   for (const auto& row : source.children) {
     if (row.kind != node_kind::table_row) continue;
     for (const auto& cell : row.children) {
       if (cell.kind != node_kind::table_cell) continue;
       auto* content = make_inline(context, cell, options, 0,
                                   cell.table_header);
-      if (content == nullptr || !attach(grid, content)) return nullptr;
+      const auto classes = cell.table_header
+          ? "lattice-md-table-cell lattice-md-table-header"
+          : "lattice-md-table-cell";
+      if (with_classes(content, classes) == nullptr || !attach(grid, content))
+        return nullptr;
     }
   }
   return grid;
@@ -117,30 +135,40 @@ lattice_ui_widget* build_node(lattice_ui_context* context, const node& source,
     case node_kind::document: {
       auto* document = box(context, LATTICE_UI_AXIS_VERTICAL,
                            options.block_spacing, 1.0F);
-      return document != nullptr &&
+      return with_classes(document, "lattice-md-document") != nullptr &&
                      append_children(context, document, source, options)
           ? document : nullptr;
     }
     case node_kind::paragraph:
-      return make_inline(context, source, options);
-    case node_kind::heading:
-      return make_inline(context, source, options, source.level);
+      return with_classes(make_inline(context, source, options),
+                          "lattice-md-paragraph");
+    case node_kind::heading: {
+      const std::string classes = "lattice-md-heading lattice-md-heading-" +
+                                  std::to_string(source.level);
+      return with_classes(make_inline(context, source, options, source.level),
+                          classes);
+    }
     case node_kind::code_block:
-      return lattice_ui_code_block_create_v1(
+      return with_classes(lattice_ui_code_block_create_v1(
           context, source.literal.data(),
           static_cast<uint32_t>(source.literal.size()),
-          options.code_viewport_width, options.code_visible_lines, 0.0F);
+          options.code_viewport_width, options.code_visible_lines, 0.0F),
+          "lattice-md-code-block");
     case node_kind::quote:
     case node_kind::admonition: {
       auto* callout = lattice_ui_callout_create_v1(
           context, LATTICE_UI_COLOR_ACCENT, 0.0F);
-      if (callout == nullptr) return nullptr;
+      const auto callout_class = source.kind == node_kind::admonition
+          ? "lattice-md-admonition" : "lattice-md-quote";
+      if (with_classes(callout, callout_class) == nullptr) return nullptr;
       if (source.kind == node_kind::admonition && !source.detail.empty()) {
         auto* title = lattice_ui_label_create_v1(
             context, source.detail.data(),
             static_cast<uint32_t>(source.detail.size()),
             LATTICE_UI_COLOR_ACCENT, 0.0F);
-        if (title == nullptr || !attach(callout, title)) return nullptr;
+        if (with_classes(title, "lattice-md-admonition-title") == nullptr ||
+            !attach(callout, title))
+          return nullptr;
       }
       return append_children(context, callout, source, options)
           ? callout : nullptr;
@@ -149,7 +177,10 @@ lattice_ui_widget* build_node(lattice_ui_context* context, const node& source,
     case node_kind::ordered_list: {
       auto* list = box(context, LATTICE_UI_AXIS_VERTICAL,
                        options.block_spacing * 0.5F, 0.0F);
-      if (list == nullptr) return nullptr;
+      const auto list_class = source.kind == node_kind::ordered_list
+          ? "lattice-md-list lattice-md-list-ordered"
+          : "lattice-md-list lattice-md-list-unordered";
+      if (with_classes(list, list_class) == nullptr) return nullptr;
       uint32_t number = source.list_start;
       for (const auto& item : source.children) {
         if (item.kind != node_kind::list_item) continue;
@@ -174,19 +205,24 @@ lattice_ui_widget* build_node(lattice_ui_context* context, const node& source,
           ? contents : nullptr;
     }
     case node_kind::horizontal_rule:
-      return lattice_ui_divider_create_v1(
+      return with_classes(lattice_ui_divider_create_v1(
           context, LATTICE_UI_AXIS_HORIZONTAL,
-          LATTICE_UI_COLOR_SURFACE_VARIANT, 0.0F);
+          LATTICE_UI_COLOR_SURFACE_VARIANT, 0.0F),
+          "lattice-md-horizontal-rule");
     case node_kind::table:
       return build_table(context, source, options);
     case node_kind::table_row: {
       auto* row = box(context, LATTICE_UI_AXIS_HORIZONTAL, 8.0F);
-      return row != nullptr &&
+      return with_classes(row, "lattice-md-table-row") != nullptr &&
                      append_children(context, row, source, options)
           ? row : nullptr;
     }
     case node_kind::table_cell:
-      return make_inline(context, source, options, 0, source.table_header);
+      return with_classes(make_inline(context, source, options, 0,
+                                      source.table_header),
+          source.table_header
+              ? "lattice-md-table-cell lattice-md-table-header"
+              : "lattice-md-table-cell");
   }
   return nullptr;
 }
