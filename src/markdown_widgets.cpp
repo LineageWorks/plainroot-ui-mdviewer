@@ -79,9 +79,15 @@ lattice_ui_widget* build_list_item(
   auto* body = box(context, LATTICE_UI_AXIS_VERTICAL, options.block_spacing,
                    1.0F);
   if (row == nullptr || marker_widget == nullptr || body == nullptr ||
-      !attach(row, marker_widget) || !attach(row, body) ||
-      !append_children(context, body, item, options))
+      !attach(row, marker_widget) || !attach(row, body))
     return nullptr;
+  // MD4C omits paragraph callbacks for tight lists, leaving their inline
+  // content directly on the list-item node.
+  if (!item.runs.empty()) {
+    auto* text = make_inline(context, item, options);
+    if (text == nullptr || !attach(body, text)) return nullptr;
+  }
+  if (!append_children(context, body, item, options)) return nullptr;
   return row;
 }
 
