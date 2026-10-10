@@ -34,12 +34,12 @@ classes include `lattice-md-document`, `lattice-md-heading` and
 ```css
 .lattice-md-heading-1 {
   color: var(--lattice-color-primary);
-  background-color: var(--lattice-color-surface-variant);
+  background-color: var(--lattice-color-surface-container);
   border-radius: 8px;
 }
 
 .lattice-md-code-block {
-  background-color: var(--lattice-color-surface-variant);
+  background-color: var(--lattice-color-surface-container);
   border-radius: 8px;
 }
 ```

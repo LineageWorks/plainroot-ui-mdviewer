@@ -28,7 +28,7 @@ if ui_source_dir != '' or ui_build_dir != ''
     link_args: ['-Wl,-rpath,' + ui_build_dir],
   )
 else
-  ui_dep = dependency('lattice-ui', version: '>= 0.5.0')
+  ui_dep = dependency('lattice-ui', version: '>= 0.6.0')
 endif
 
 md4c_source_dir = get_option('md4c_source_dir')
@@ -75,6 +75,6 @@ pkg.generate(
   description: 'Markdown document widgets for lattice-ui using MD4C',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['lattice-ui >= 0.5.0'],
+  requires: ['lattice-ui >= 0.6.0'],
   requires_private: md4c_pkg_requires,
 )

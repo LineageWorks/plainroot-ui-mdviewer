@@ -171,7 +171,7 @@ int enter_span(MD_SPANTYPE type, void* detail, void* userdata) {
         style.decorations |= LATTICE_UI_RICH_TEXT_UNDERLINE;
         break;
       case MD_SPAN_STRONG:
-        style.color = LATTICE_UI_COLOR_ACCENT;
+        style.color = LATTICE_UI_COLOR_PRIMARY_V3;
         break;
       case MD_SPAN_CODE:
         style.decorations |= LATTICE_UI_RICH_TEXT_CODE;
@@ -184,7 +184,7 @@ int enter_span(MD_SPANTYPE type, void* detail, void* userdata) {
             static_cast<const MD_SPAN_A_DETAIL*>(detail)->href);
         break;
       case MD_SPAN_IMG:
-        style.color = LATTICE_UI_COLOR_TEXT_SECONDARY;
+        style.color = LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3;
         break;
       default:
         break;

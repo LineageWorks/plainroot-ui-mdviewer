@@ -30,7 +30,7 @@ enum class node_kind {
 struct inline_run {
   std::string text;
   std::string uri;
-  uint32_t color = LATTICE_UI_COLOR_TEXT_PRIMARY;
+  uint32_t color = LATTICE_UI_COLOR_ON_SURFACE_V3;
   uint32_t decorations = 0;
 };
 
@@ -50,7 +50,7 @@ struct node {
 
 struct span_style {
   std::string uri;
-  uint32_t color = LATTICE_UI_COLOR_TEXT_PRIMARY;
+  uint32_t color = LATTICE_UI_COLOR_ON_SURFACE_V3;
   uint32_t decorations = 0;
 };
 

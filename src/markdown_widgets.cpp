@@ -44,11 +44,11 @@ lattice_ui_widget* make_inline(lattice_ui_context* context,
     uint32_t color = run.color;
     uint32_t decorations = run.decorations;
     if (!run.uri.empty()) {
-      color = LATTICE_UI_COLOR_ACCENT;
+      color = LATTICE_UI_COLOR_PRIMARY_V3;
       decorations |= LATTICE_UI_RICH_TEXT_UNDERLINE;
     }
     if (heading_level != 0 || table_header) {
-      color = LATTICE_UI_COLOR_ACCENT;
+      color = LATTICE_UI_COLOR_PRIMARY_V3;
       if (heading_level <= 2 || table_header)
         decorations |= LATTICE_UI_RICH_TEXT_UNDERLINE;
     }
@@ -86,7 +86,7 @@ lattice_ui_widget* build_list_item(
   auto* row = box(context, LATTICE_UI_AXIS_HORIZONTAL, 8.0F);
   auto* marker_widget = lattice_ui_label_create_v1(
       context, marker.data(), static_cast<uint32_t>(marker.size()),
-      LATTICE_UI_COLOR_TEXT_SECONDARY, 0.0F);
+      LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3, 0.0F);
   auto* body = box(context, LATTICE_UI_AXIS_VERTICAL, options.block_spacing,
                    1.0F);
   if (row == nullptr || marker_widget == nullptr || body == nullptr ||
@@ -157,7 +157,7 @@ lattice_ui_widget* build_node(lattice_ui_context* context, const node& source,
     case node_kind::quote:
     case node_kind::admonition: {
       auto* callout = lattice_ui_callout_create_v1(
-          context, LATTICE_UI_COLOR_ACCENT, 0.0F);
+          context, LATTICE_UI_COLOR_PRIMARY_V3, 0.0F);
       const auto callout_class = source.kind == node_kind::admonition
           ? "lattice-md-admonition" : "lattice-md-quote";
       if (with_classes(callout, callout_class) == nullptr) return nullptr;
@@ -165,7 +165,7 @@ lattice_ui_widget* build_node(lattice_ui_context* context, const node& source,
         auto* title = lattice_ui_label_create_v1(
             context, source.detail.data(),
             static_cast<uint32_t>(source.detail.size()),
-            LATTICE_UI_COLOR_ACCENT, 0.0F);
+            LATTICE_UI_COLOR_PRIMARY_V3, 0.0F);
         if (with_classes(title, "lattice-md-admonition-title") == nullptr ||
             !attach(callout, title))
           return nullptr;
@@ -207,7 +207,7 @@ lattice_ui_widget* build_node(lattice_ui_context* context, const node& source,
     case node_kind::horizontal_rule:
       return with_classes(lattice_ui_divider_create_v1(
           context, LATTICE_UI_AXIS_HORIZONTAL,
-          LATTICE_UI_COLOR_SURFACE_VARIANT, 0.0F),
+          LATTICE_UI_COLOR_OUTLINE_VARIANT_V3, 0.0F),
           "lattice-md-horizontal-rule");
     case node_kind::table:
       return build_table(context, source, options);
