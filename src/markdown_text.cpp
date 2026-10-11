@@ -5,7 +5,7 @@ namespace {
 void append_codepoint(std::string& output, uint32_t value) {
   if (value == 0 || value > 0x10ffff ||
       (value >= 0xd800 && value <= 0xdfff)) {
-    output += lattice::ui::mdviewer::replacement_character();
+    output += plainroot::ui::mdviewer::replacement_character();
   } else if (value <= 0x7f) {
     output.push_back(static_cast<char>(value));
   } else if (value <= 0x7ff) {
@@ -25,7 +25,7 @@ void append_codepoint(std::string& output, uint32_t value) {
 
 }  // namespace
 
-namespace lattice::ui::mdviewer {
+namespace plainroot::ui::mdviewer {
 
 std::string replacement_character() { return "\xef\xbf\xbd"; }
 
@@ -106,4 +106,4 @@ std::string decode_entity(std::string_view text) {
   return result;
 }
 
-}  // namespace lattice::ui::mdviewer
+}  // namespace plainroot::ui::mdviewer

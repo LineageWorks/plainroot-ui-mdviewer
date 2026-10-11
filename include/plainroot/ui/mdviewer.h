@@ -1,0 +1,59 @@
+#ifndef PLAINROOT_UI_MDVIEWER_H
+#define PLAINROOT_UI_MDVIEWER_H
+
+#include <plainroot/ui/content.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#if defined _WIN32 || defined __CYGWIN__
+#  ifdef PLAINROOT_UI_MDVIEWER_BUILD
+#    define PLAINROOT_UI_MDVIEWER_API __declspec(dllexport)
+#  else
+#    define PLAINROOT_UI_MDVIEWER_API __declspec(dllimport)
+#  endif
+#elif defined __GNUC__
+#  define PLAINROOT_UI_MDVIEWER_API __attribute__((visibility("default")))
+#else
+#  define PLAINROOT_UI_MDVIEWER_API
+#endif
+
+#define PLAINROOT_UI_MDVIEWER_ABI_VERSION 1u
+
+typedef enum plainroot_ui_mdviewer_extension_v1 {
+  PLAINROOT_UI_MDVIEWER_TABLES = 1u << 0,
+  PLAINROOT_UI_MDVIEWER_STRIKETHROUGH = 1u << 1,
+  PLAINROOT_UI_MDVIEWER_TASK_LISTS = 1u << 2,
+  PLAINROOT_UI_MDVIEWER_ADMONITIONS = 1u << 3,
+} plainroot_ui_mdviewer_extension_v1;
+
+typedef struct plainroot_ui_mdviewer_options_v1 {
+  uint32_t struct_size;
+  /* Select optional MD4C extensions; unknown bits are rejected. */
+  uint32_t extensions;
+  /* Zero selects the default value. Distances use logical UI units. */
+  float block_spacing;
+  float code_viewport_width;
+  uint32_t code_visible_lines;
+  plainroot_ui_link_activated_fn link_activated;
+  void *user_data;
+} plainroot_ui_mdviewer_options_v1;
+
+/* Parses UTF-8 CommonMark and creates a renderer-neutral widget subtree owned
+ * by context. Tables, strikethrough, and task lists are enabled when options
+ * is NULL. Raw HTML is always treated as inert text. The result root is
+ * borrowed from context and can be attached to another widget or set as its
+ * root. Link callbacks run synchronously when a link is activated. */
+PLAINROOT_UI_MDVIEWER_API uint32_t plainroot_ui_mdviewer_abi_version(void);
+PLAINROOT_UI_MDVIEWER_API plainroot_ui_result_v1
+plainroot_ui_mdviewer_create_v1(
+    plainroot_ui_context *context, const char *markdown_utf8,
+    uint32_t markdown_length, const plainroot_ui_mdviewer_options_v1 *options,
+    plainroot_ui_widget **root);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

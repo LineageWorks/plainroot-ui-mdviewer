@@ -1,6 +1,6 @@
-option('lattice_ui_source_dir', type: 'string', value: '',
-       description: 'Use lattice-ui headers from this source checkout')
-option('lattice_ui_build_dir', type: 'string', value: '',
-       description: 'Link lattice-ui from this build directory')
+option('plainroot_ui_source_dir', type: 'string', value: '',
+       description: 'Use plainroot-ui headers from this source checkout')
+option('plainroot_ui_build_dir', type: 'string', value: '',
+       description: 'Link plainroot-ui from this build directory')
 option('md4c_source_dir', type: 'string', value: '',
        description: 'Build MD4C from this source checkout without installing it')

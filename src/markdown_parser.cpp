@@ -6,21 +6,21 @@
 
 namespace {
 
-using lattice::ui::mdviewer::inline_run;
-using lattice::ui::mdviewer::node;
-using lattice::ui::mdviewer::node_kind;
-using lattice::ui::mdviewer::parse_state;
-using lattice::ui::mdviewer::span_style;
-using lattice::ui::mdviewer::decode_entity;
-using lattice::ui::mdviewer::replacement_character;
+using plainroot::ui::mdviewer::inline_run;
+using plainroot::ui::mdviewer::node;
+using plainroot::ui::mdviewer::node_kind;
+using plainroot::ui::mdviewer::parse_state;
+using plainroot::ui::mdviewer::span_style;
+using plainroot::ui::mdviewer::decode_entity;
+using plainroot::ui::mdviewer::replacement_character;
 
 std::string attribute_text(const MD_ATTRIBUTE& attribute) {
   return std::string(attribute.text == nullptr ? "" : attribute.text,
                      attribute.size);
 }
 
-void record_failure(parse_state* state, lattice_ui_result_v1 failure) {
-  if (state->failure == LATTICE_UI_RESULT_OK) state->failure = failure;
+void record_failure(parse_state* state, plainroot_ui_result_v1 failure) {
+  if (state->failure == PLAINROOT_UI_RESULT_OK) state->failure = failure;
 }
 
 template <typename Callback>
@@ -29,9 +29,9 @@ int safely(parse_state* state, Callback callback) noexcept {
     callback();
     return 0;
   } catch (const std::bad_alloc&) {
-    record_failure(state, LATTICE_UI_RESULT_OUT_OF_MEMORY);
+    record_failure(state, PLAINROOT_UI_RESULT_OUT_OF_MEMORY);
   } catch (...) {
-    record_failure(state, LATTICE_UI_RESULT_INTERNAL_ERROR);
+    record_failure(state, PLAINROOT_UI_RESULT_INTERNAL_ERROR);
   }
   return 1;
 }
@@ -133,7 +133,7 @@ int enter_block(MD_BLOCKTYPE type, void* detail, void* userdata) {
       return;
     }
     if (state->block_stack.empty()) {
-      record_failure(state, LATTICE_UI_RESULT_INTERNAL_ERROR);
+      record_failure(state, PLAINROOT_UI_RESULT_INTERNAL_ERROR);
       throw 1;
     }
     node* parent = state->block_stack.back();
@@ -152,7 +152,7 @@ int leave_block(MD_BLOCKTYPE type, void* detail, void* userdata) {
         type == MD_BLOCK_BLANK || type == MD_BLOCK_HR)
       return;
     if (state->block_types.empty() || state->block_types.back() != type) {
-      record_failure(state, LATTICE_UI_RESULT_INTERNAL_ERROR);
+      record_failure(state, PLAINROOT_UI_RESULT_INTERNAL_ERROR);
       throw 1;
     }
     state->block_types.pop_back();
@@ -168,23 +168,23 @@ int enter_span(MD_SPANTYPE type, void* detail, void* userdata) {
     switch (type) {
       case MD_SPAN_EM:
       case MD_SPAN_U:
-        style.decorations |= LATTICE_UI_RICH_TEXT_UNDERLINE;
+        style.decorations |= PLAINROOT_UI_RICH_TEXT_UNDERLINE;
         break;
       case MD_SPAN_STRONG:
-        style.color = LATTICE_UI_COLOR_PRIMARY_V3;
+        style.color = PLAINROOT_UI_COLOR_PRIMARY_V3;
         break;
       case MD_SPAN_CODE:
-        style.decorations |= LATTICE_UI_RICH_TEXT_CODE;
+        style.decorations |= PLAINROOT_UI_RICH_TEXT_CODE;
         break;
       case MD_SPAN_DEL:
-        style.decorations |= LATTICE_UI_RICH_TEXT_STRIKETHROUGH;
+        style.decorations |= PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH;
         break;
       case MD_SPAN_A:
         style.uri = attribute_text(
             static_cast<const MD_SPAN_A_DETAIL*>(detail)->href);
         break;
       case MD_SPAN_IMG:
-        style.color = LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3;
+        style.color = PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3;
         break;
       default:
         break;
@@ -199,7 +199,7 @@ int leave_span(MD_SPANTYPE type, void* detail, void* userdata) {
   auto* state = static_cast<parse_state*>(userdata);
   return safely(state, [&] {
     if (state->span_stack.empty()) {
-      record_failure(state, LATTICE_UI_RESULT_INTERNAL_ERROR);
+      record_failure(state, PLAINROOT_UI_RESULT_INTERNAL_ERROR);
       throw 1;
     }
     state->span_stack.pop_back();
@@ -218,7 +218,7 @@ int text(MD_TEXTTYPE type, const MD_CHAR* value, MD_SIZE length,
       } else {
         span_style style = state->span_stack.empty()
             ? span_style{} : state->span_stack.back();
-        style.decorations |= LATTICE_UI_RICH_TEXT_CODE;
+        style.decorations |= PLAINROOT_UI_RICH_TEXT_CODE;
         append_run(state, source, style.color, style.decorations, style.uri);
       }
       return;
@@ -262,28 +262,28 @@ int text(MD_TEXTTYPE type, const MD_CHAR* value, MD_SIZE length,
 
 }  // namespace
 
-namespace lattice::ui::mdviewer {
+namespace plainroot::ui::mdviewer {
 
-lattice_ui_result_v1 parse_markdown(const char* markdown, uint32_t length,
+plainroot_ui_result_v1 parse_markdown(const char* markdown, uint32_t length,
                                     uint32_t extensions, node* document) {
   if ((length != 0 && markdown == nullptr) || document == nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (!valid_utf8(std::string_view(markdown == nullptr ? "" : markdown,
                                    length)))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     parse_state state;
     state.span_stack.emplace_back();
     MD_PARSER parser{};
     parser.abi_version = 0;
     parser.flags = MD_FLAG_NOHTML;
-    if ((extensions & LATTICE_UI_MDVIEWER_TABLES) != 0)
+    if ((extensions & PLAINROOT_UI_MDVIEWER_TABLES) != 0)
       parser.flags |= MD_FLAG_TABLES;
-    if ((extensions & LATTICE_UI_MDVIEWER_STRIKETHROUGH) != 0)
+    if ((extensions & PLAINROOT_UI_MDVIEWER_STRIKETHROUGH) != 0)
       parser.flags |= MD_FLAG_STRIKETHROUGH;
-    if ((extensions & LATTICE_UI_MDVIEWER_TASK_LISTS) != 0)
+    if ((extensions & PLAINROOT_UI_MDVIEWER_TASK_LISTS) != 0)
       parser.flags |= MD_FLAG_TASKLISTS;
-    if ((extensions & LATTICE_UI_MDVIEWER_ADMONITIONS) != 0)
+    if ((extensions & PLAINROOT_UI_MDVIEWER_ADMONITIONS) != 0)
       parser.flags |= MD_FLAG_ADMONITIONS;
     parser.enter_block = enter_block;
     parser.leave_block = leave_block;
@@ -292,18 +292,18 @@ lattice_ui_result_v1 parse_markdown(const char* markdown, uint32_t length,
     parser.text = text;
     const char* input = markdown == nullptr ? "" : markdown;
     const int result = md_parse(input, length, &parser, &state);
-    if (state.failure != LATTICE_UI_RESULT_OK) return state.failure;
-    if (result == -1) return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    if (state.failure != PLAINROOT_UI_RESULT_OK) return state.failure;
+    if (result == -1) return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
     if (result != 0 || !state.block_stack.empty() ||
         !state.block_types.empty())
-      return LATTICE_UI_RESULT_INTERNAL_ERROR;
+      return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
     *document = std::move(state.document);
-    return LATTICE_UI_RESULT_OK;
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-}  // namespace lattice::ui::mdviewer
+}  // namespace plainroot::ui::mdviewer

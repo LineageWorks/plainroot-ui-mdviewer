@@ -1,5 +1,5 @@
 project(
-  'lattice-ui-mdviewer',
+  'plainroot-ui-mdviewer',
   ['c', 'cpp'],
   version: '0.1.0',
   license: 'GPL-3.0-or-later',
@@ -12,15 +12,15 @@ project(
   ],
 )
 
-ui_source_dir = get_option('lattice_ui_source_dir')
-ui_build_dir = get_option('lattice_ui_build_dir')
+ui_source_dir = get_option('plainroot_ui_source_dir')
+ui_build_dir = get_option('plainroot_ui_build_dir')
 if ui_source_dir != '' or ui_build_dir != ''
   if ui_source_dir == '' or ui_build_dir == ''
-    error('set both lattice_ui_source_dir and lattice_ui_build_dir')
+    error('set both plainroot_ui_source_dir and plainroot_ui_build_dir')
   endif
   cpp = meson.get_compiler('cpp')
   ui_library_dep = cpp.find_library(
-    'lattice-ui', dirs: [ui_build_dir], required: true)
+    'plainroot-ui', dirs: [ui_build_dir], required: true)
   ui_dep = declare_dependency(
     include_directories: include_directories(
       join_paths(ui_source_dir, 'include')),
@@ -28,7 +28,7 @@ if ui_source_dir != '' or ui_build_dir != ''
     link_args: ['-Wl,-rpath,' + ui_build_dir],
   )
 else
-  ui_dep = dependency('lattice-ui', version: '>= 0.6.0')
+  ui_dep = dependency('plainroot-ui', version: '>= 0.6.0')
 endif
 
 md4c_source_dir = get_option('md4c_source_dir')
@@ -51,7 +51,7 @@ else
 endif
 
 mdviewer_library = library(
-  'lattice-ui-mdviewer',
+  'plainroot-ui-mdviewer',
   [
     'src/markdown_parser.cpp',
     'src/markdown_text.cpp',
@@ -59,22 +59,22 @@ mdviewer_library = library(
   ],
   dependencies: [ui_dep, md4c_dep],
   include_directories: include_directories('include', 'src'),
-  cpp_args: ['-DLATTICE_UI_MDVIEWER_BUILD', '-fvisibility-inlines-hidden'],
+  cpp_args: ['-DPLAINROOT_UI_MDVIEWER_BUILD', '-fvisibility-inlines-hidden'],
   gnu_symbol_visibility: 'hidden',
   version: meson.project_version(),
   soversion: '0',
   install: true,
 )
 
-install_headers('include/lattice/ui/mdviewer.h', subdir: 'lattice/ui')
+install_headers('include/plainroot/ui/mdviewer.h', subdir: 'plainroot/ui')
 
 pkg = import('pkgconfig')
 pkg.generate(
   mdviewer_library,
-  name: 'lattice-ui-mdviewer',
-  description: 'Markdown document widgets for lattice-ui using MD4C',
+  name: 'plainroot-ui-mdviewer',
+  description: 'Markdown document widgets for plainroot-ui using MD4C',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['lattice-ui >= 0.6.0'],
+  requires: ['plainroot-ui >= 0.6.0'],
   requires_private: md4c_pkg_requires,
 )
