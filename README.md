@@ -10,7 +10,8 @@ horizontal rules, tables, and optional MD4C admonitions. Raw HTML remains inert.
 Images currently display their alternative text because `plainroot-ui` does not
 yet provide inline image runs. Heading level and table header styling use
 semantic colors and underlining; the current UI text contract has one font size
-per context.
+per context. Wide tables keep their rich text and scroll horizontally within
+their own viewport; vertical scrolling continues to move the document.
 
 Link activation is delegated to the application. The viewer does not open
 links, load image URLs, or resolve document-relative paths. The supplied source

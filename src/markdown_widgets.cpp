@@ -126,7 +126,10 @@ plainroot_ui_widget* build_table(plainroot_ui_context* context,
         return nullptr;
     }
   }
-  return grid;
+  auto* scroll_area = plainroot_ui_horizontal_scroll_area_create_v1(
+      context, 0.0F, 0.0F);
+  if (scroll_area == nullptr || !attach(scroll_area, grid)) return nullptr;
+  return scroll_area;
 }
 
 plainroot_ui_widget* build_node(plainroot_ui_context* context, const node& source,
