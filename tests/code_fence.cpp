@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
     const std::vector<char> font{std::istreambuf_iterator<char>(font_file),
                                  std::istreambuf_iterator<char>()};
     check(!font.empty(), "load the fixture font");
-    constexpr std::string_view cpp = "/* café */\nconstexpr int width = 42;\n";
+    constexpr std::string_view cpp = "café();\n/* café */\nconstexpr int width = 42;\n";
     const auto colored = emit_fence("c++", cpp, font);
     check(colors(colored).size() >= 3, "the labeled fence emits different semantic colors");
     struct Capture {
