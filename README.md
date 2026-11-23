@@ -53,6 +53,7 @@ Labeled C, C++, and Meson fences use shared `plainroot-source` token ranges
 and semantic theme roles. Unlabeled and unsupported fences use the standard code
 color. Fences beyond the shared analysis limit or the viewer's span budget
 remain readable in the standard code color.
+Code blocks use left-to-right layout inside either document direction.
 
 ```c
 plainroot_ui_widget *document = NULL;

@@ -51,7 +51,9 @@ plainroot_ui_widget* make_code_block(plainroot_ui_context* context, const node& 
   auto* block = plainroot_ui_code_block_create_v1(
       context, source.literal.data(), static_cast<uint32_t>(source.literal.size()),
       options.code_viewport_width, options.code_visible_lines, 0.0F);
-  if (block == nullptr) return nullptr;
+  if (block == nullptr ||
+      plainroot_ui_widget_set_text_direction_v1(block, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK)
+    return nullptr;
   const auto language = plainroot_source_language_from_label_v1(source.detail.data(), source.detail.size());
   if (!plainroot_source_supports_highlighting_v1(language)) return block;
   CodeSpans styled{source.literal, {}};

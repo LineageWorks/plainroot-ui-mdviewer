@@ -4,6 +4,7 @@
 #include <plainroot/ui/mdviewer.h>
 
 #include <array>
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -22,16 +23,18 @@ void check(bool condition, const char* message) {
 struct Emission {
   std::string text;
   std::array<float, 4> color;
+  float x;
 };
 
 std::vector<Emission> emit_fence(std::string_view label, std::string_view source,
-                                 const std::vector<char>& font) {
+                                 const std::vector<char>& font,
+                                 uint32_t direction = PLAINROOT_UI_TEXT_LTR) {
   plainroot_ui_context_options_v1 options{};
   options.struct_size = sizeof(options);
   options.font_data = font.data();
   options.font_data_size = font.size();
-  options.language = "en";
-  options.text_direction = PLAINROOT_UI_TEXT_LTR;
+  options.language = direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en";
+  options.text_direction = direction;
   const std::unique_ptr<plainroot_ui_context, decltype(&plainroot_ui_context_destroy)>
       context(plainroot_ui_context_create_v1(&options), plainroot_ui_context_destroy);
   check(context != nullptr, "create fixture UI context");
@@ -64,7 +67,7 @@ std::vector<Emission> emit_fence(std::string_view label, std::string_view source
     uint32_t count = 0;
     const auto* text = plainroot_render_text_layout_utf8(command.layout, &count);
     const auto& color = command.base.color;
-    output.push_back({std::string(text, count), {color[0], color[1], color[2], color[3]}});
+    output.push_back({std::string(text, count), {color[0], color[1], color[2], color[3]}, command.base.x});
   }
   return output;
 }
@@ -122,6 +125,13 @@ int main(int argc, char** argv) {
     }
     check(cpp.substr(offset) == "\n", "the fence renders all source characters");
     check(colors(emit_fence("unknown", cpp, font)).size() == 1, "unknown fence languages remain plain");
+    const auto rtl = emit_fence("c++", "constexpr int width = 42;\n", font, PLAINROOT_UI_TEXT_RTL);
+    const auto keyword = std::ranges::find(rtl, "constexpr", &Emission::text);
+    const auto literal = std::ranges::find(rtl, "42", &Emission::text);
+    const auto punctuation = std::ranges::find(rtl, ";", &Emission::text);
+    check(keyword != rtl.end() && literal != rtl.end() && punctuation != rtl.end() &&
+        keyword->x < literal->x && literal->x < punctuation->x,
+        "C++ code stays left to right in a right-to-left document");
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;
