@@ -49,6 +49,11 @@ Stylesheets remain owned by the application and apply to the UI context.
 Markdown class names are prefixed to avoid colliding with ordinary application
 classes. Document-embedded CSS is not interpreted.
 
+Labeled C, C++, and Meson fences use shared `plainroot-source` token ranges
+and semantic theme roles. Unlabeled and unsupported fences use the standard code
+color. Fences beyond the shared analysis limit or the viewer's span budget
+remain readable in the standard code color.
+
 ```c
 plainroot_ui_widget *document = NULL;
 const char markdown[] = "# Hello\n\nA **Markdown** paragraph.";
@@ -62,18 +67,19 @@ Applications can link with `pkg-config --cflags --libs plainroot-ui-mdviewer`.
 
 ## Build
 
-The normal build uses the installed `plainroot-ui` and MD4C 0.6.0 or newer
-development dependencies:
+The normal build uses installed `plainroot-ui`, `plainroot-source` from
+`plainroot-core`, and MD4C 0.6.0 or newer.
 
 ```sh
 meson setup build
 meson compile -C build
 ```
 
-For local development without installing either project, point Meson at the
-source and build directories:
+For local development, point Meson at the UI build and MD4C source directories
+and add the Core build's uninstalled pkg-config directory.
 
 ```sh
+export PKG_CONFIG_PATH=/path/to/plainroot-core/build/meson-uninstalled
 meson setup build-local \
   -Dplainroot_ui_source_dir=/path/to/plainroot-ui \
   -Dplainroot_ui_build_dir=/path/to/plainroot-ui/build \
@@ -83,6 +89,8 @@ meson compile -C build-local
 
 MD4C is distributed under the MIT license. A system MD4C library is the normal
 runtime dependency; the source-directory option is intended for local builds.
+When `fc-match` finds a monospace font, `meson test` renders a fence headlessly
+and checks the UTF-8 ranges it colors.
 
 ## License
 

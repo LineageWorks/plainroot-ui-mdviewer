@@ -71,7 +71,11 @@ bool block_node(MD_BLOCKTYPE type, void* detail, node* result) {
       result->kind = node_kind::heading;
       result->level = static_cast<const MD_BLOCK_H_DETAIL*>(detail)->level;
       return true;
-    case MD_BLOCK_CODE: result->kind = node_kind::code_block; return true;
+    case MD_BLOCK_CODE:
+      result->kind = node_kind::code_block;
+      if (detail != nullptr)
+        result->detail = attribute_text(static_cast<const MD_BLOCK_CODE_DETAIL*>(detail)->lang);
+      return true;
     case MD_BLOCK_QUOTE: result->kind = node_kind::quote; return true;
     case MD_BLOCK_UL: result->kind = node_kind::unordered_list; return true;
     case MD_BLOCK_OL:

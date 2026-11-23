@@ -1,5 +1,6 @@
 #include "markdown_internal.hpp"
 
+#include <plainroot/source/source.h>
 #include <plainroot/ui/style.h>
 
 #include <algorithm>
@@ -13,6 +14,69 @@ namespace {
 using plainroot::ui::mdviewer::inline_run;
 using plainroot::ui::mdviewer::node;
 using plainroot::ui::mdviewer::node_kind;
+
+uint32_t source_color(uint32_t role) {
+  switch (role) {
+    case PLAINROOT_SOURCE_COMMENT: return PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3;
+    case PLAINROOT_SOURCE_KEYWORD:
+    case PLAINROOT_SOURCE_DIRECTIVE: return PLAINROOT_UI_COLOR_PRIMARY_V3;
+    case PLAINROOT_SOURCE_TYPE:
+    case PLAINROOT_SOURCE_PROPERTY: return PLAINROOT_UI_COLOR_TERTIARY_V3;
+    case PLAINROOT_SOURCE_STRING:
+    case PLAINROOT_SOURCE_LITERAL: return PLAINROOT_UI_COLOR_SECONDARY_V3;
+    default: return PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+  }
+}
+
+struct CodeSpans {
+  std::string_view literal;
+  std::vector<plainroot_ui_rich_text_span_v1> spans;
+  size_t cursor = 0;
+
+  void append(size_t end, uint32_t color) {
+    if (end <= cursor) return;
+    plainroot_ui_rich_text_span_v1 span{};
+    span.struct_size = sizeof(span);
+    span.utf8 = literal.data() + cursor;
+    span.utf8_length = static_cast<uint32_t>(end - cursor);
+    span.color_role = color;
+    span.decorations = PLAINROOT_UI_RICH_TEXT_CODE;
+    spans.push_back(span);
+    cursor = end;
+  }
+};
+
+plainroot_ui_widget* make_code_block(plainroot_ui_context* context, const node& source,
+                                     const plainroot_ui_mdviewer_options_v1& options) {
+  auto* block = plainroot_ui_code_block_create_v1(
+      context, source.literal.data(), static_cast<uint32_t>(source.literal.size()),
+      options.code_viewport_width, options.code_visible_lines, 0.0F);
+  if (block == nullptr) return nullptr;
+  const auto language = plainroot_source_language_from_label_v1(source.detail.data(), source.detail.size());
+  if (!plainroot_source_supports_highlighting_v1(language)) return block;
+  CodeSpans styled{source.literal, {}};
+  const auto result = plainroot_source_highlight_v1(language, source.literal.data(), source.literal.size(),
+      [](const plainroot_source_token_v1* token, void* data) -> int {
+        auto& code = *static_cast<CodeSpans*>(data);
+        if (code.spans.size() >= 8192) return 0;
+        try {
+          code.append(token->offset, PLAINROOT_UI_COLOR_ON_SURFACE_V3);
+          code.append(token->offset + token->length, source_color(token->role));
+        } catch (const std::bad_alloc&) {
+          return 0;
+        }
+        return 1;
+      }, &styled);
+  if (result != PLAINROOT_SOURCE_OK || styled.spans.empty()) return block;
+  styled.append(source.literal.size(), PLAINROOT_UI_COLOR_ON_SURFACE_V3);
+  plainroot_ui_widget* content = nullptr;
+  if (plainroot_ui_code_block_get_text_widget_v1(block, &content) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_rich_text_clear_v1(content) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_rich_text_append_spans_v1(content, styled.spans.data(), styled.spans.size()) !=
+          PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+  return block;
+}
 
 bool attach(plainroot_ui_widget* parent, plainroot_ui_widget* child) {
   return parent != nullptr && child != nullptr &&
@@ -152,10 +216,7 @@ plainroot_ui_widget* build_node(plainroot_ui_context* context, const node& sourc
                           classes);
     }
     case node_kind::code_block:
-      return with_classes(plainroot_ui_code_block_create_v1(
-          context, source.literal.data(),
-          static_cast<uint32_t>(source.literal.size()),
-          options.code_viewport_width, options.code_visible_lines, 0.0F),
+      return with_classes(make_code_block(context, source, options),
           "plainroot-md-code-block");
     case node_kind::quote:
     case node_kind::admonition: {

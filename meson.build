@@ -31,6 +31,7 @@ else
   ui_dep = dependency('plainroot-ui', version: '>= 0.6.0')
 endif
 
+source_dep = dependency('plainroot-source', version: '>= 0.1.0', method: 'pkg-config')
 md4c_source_dir = get_option('md4c_source_dir')
 if md4c_source_dir != ''
   md4c_library = static_library(
@@ -57,7 +58,7 @@ mdviewer_library = library(
     'src/markdown_text.cpp',
     'src/markdown_widgets.cpp',
   ],
-  dependencies: [ui_dep, md4c_dep],
+  dependencies: [ui_dep, md4c_dep, source_dep],
   include_directories: include_directories('include', 'src'),
   cpp_args: ['-DPLAINROOT_UI_MDVIEWER_BUILD', '-fvisibility-inlines-hidden'],
   gnu_symbol_visibility: 'hidden',
@@ -76,5 +77,21 @@ pkg.generate(
   version: meson.project_version(),
   subdirs: '.',
   requires: ['plainroot-ui >= 0.6.0'],
-  requires_private: md4c_pkg_requires,
+  requires_private: md4c_pkg_requires + ['plainroot-source >= 0.1.0'],
 )
+
+font_match = find_program('fc-match', required: false)
+test_font = ''
+if font_match.found()
+  test_font = run_command(font_match, '--format=%{file}', 'monospace', check: true).stdout().strip()
+endif
+if test_font != ''
+  render_test_dep = dependency('plainroot-render')
+  code_fence_test = executable(
+    'plainroot-mdviewer-code-fence-test', 'tests/code_fence.cpp',
+    include_directories: include_directories('include'),
+    link_with: mdviewer_library,
+    dependencies: [ui_dep, source_dep, render_test_dep],
+  )
+  test('Markdown fences use shared source token ranges', code_fence_test, args: [test_font])
+endif
