@@ -125,6 +125,12 @@ int main(int argc, char** argv) {
     }
     check(cpp.substr(offset) == "\n", "the fence renders all source characters");
     check(colors(emit_fence("unknown", cpp, font)).size() == 1, "unknown fence languages remain plain");
+    if (plainroot_source_supports_highlighting_v1(PLAINROOT_SOURCE_BASH)) {
+      const auto shell = emit_fence("shell", "# café\ncd \"${PWD}\"\n", font);
+      const auto expansion = std::ranges::find(shell, "${PWD}", &Emission::text);
+      check(expansion != shell.end() && expansion->color != plain_color,
+            "a Bash alias uses shared expansion ranges after non-ASCII text");
+    }
     const auto rtl = emit_fence("c++", "constexpr int width = 42;\n", font, PLAINROOT_UI_TEXT_RTL);
     const auto keyword = std::ranges::find(rtl, "constexpr", &Emission::text);
     const auto literal = std::ranges::find(rtl, "42", &Emission::text);
