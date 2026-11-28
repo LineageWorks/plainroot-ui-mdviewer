@@ -92,6 +92,7 @@ if test_font != ''
     include_directories: include_directories('include'),
     link_with: mdviewer_library,
     dependencies: [ui_dep, source_dep, render_test_dep],
+    build_by_default: get_option('build_tests'),
   )
   test('Markdown fences use shared source token ranges', code_fence_test, args: [test_font])
 endif

@@ -4,3 +4,6 @@ option('plainroot_ui_build_dir', type: 'string', value: '',
        description: 'Link plainroot-ui from this build directory')
 option('md4c_source_dir', type: 'string', value: '',
        description: 'Build MD4C from this source checkout without installing it')
+
+option('build_tests', type: 'boolean', value: false,
+       description: 'Include test binaries in the default build')
