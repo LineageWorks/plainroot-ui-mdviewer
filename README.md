@@ -66,6 +66,36 @@ if (result == PLAINROOT_UI_RESULT_OK)
   plainroot_ui_context_set_root_v1(context, document);
 ```
 
+To render a Markdown image, use v2 and supply a resolver for the application's
+document context. For example, a host with one uploaded preview can map a
+document-relative name to that resource:
+
+```c
+#include <string.h>
+
+static int resolve_preview(void *data, const char *uri, uint32_t length,
+                           plainroot_render_image_id *image,
+                           float *width, float *height) {
+  if (length != sizeof("preview.png") - 1 ||
+      memcmp(uri, "preview.png", length) != 0)
+    return 0;
+  *image = *(const plainroot_render_image_id *)data;
+  *width = 96;
+  *height = 64;
+  return 1;
+}
+
+/* Inside the host, preview_id is an uploaded resource owned by the window. */
+plainroot_ui_mdviewer_options_v2 options = {0};
+options.struct_size = sizeof(options);
+options.base.struct_size = sizeof(options.base);
+options.base.user_data = &preview_id;
+options.resolve_image = resolve_preview;
+const char source[] = "Preview: ![Color sample](preview.png)";
+plainroot_ui_mdviewer_create_v2(context, source, sizeof(source) - 1,
+                               &options, &document);
+```
+
 Applications can link with `pkg-config --cflags --libs plainroot-ui-mdviewer`.
 
 ## Build
@@ -93,7 +123,8 @@ meson compile -C build-local
 MD4C is distributed under the MIT license. A system MD4C library is the normal
 runtime dependency; the source-directory option is intended for local builds.
 When `fc-match` finds a monospace font, `meson test` renders a fence headlessly
-and checks the UTF-8 ranges it colors.
+and checks the UTF-8 ranges it colors. It also verifies a linked image click,
+empty alternative text, and a host declining an image.
 
 ## License
 

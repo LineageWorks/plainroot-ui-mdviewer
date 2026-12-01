@@ -94,5 +94,5 @@ if test_font != ''
     dependencies: [ui_dep, source_dep, render_test_dep],
     build_by_default: get_option('build_tests'),
   )
-  test('Markdown fences use shared source token ranges', code_fence_test, args: [test_font])
+  test('Markdown image resolution and shared fence token ranges', code_fence_test, args: [test_font])
 endif
