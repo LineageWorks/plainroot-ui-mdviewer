@@ -7,8 +7,10 @@ whether to include Markdown support.
 The initial renderer handles headings, paragraphs, emphasis, links, inline and
 fenced code, ordered and unordered lists, task-list markers, block quotes,
 horizontal rules, tables, and optional MD4C admonitions. Raw HTML remains inert.
-Images currently display their alternative text because `plainroot-ui` does not
-yet provide inline image runs. Heading level and table header styling use
+Applications can supply an image resolver through `plainroot_ui_mdviewer_create_v2`.
+Return a borrowed renderer image ID and logical dimensions to draw an inline image.
+Unresolved images display their alternative text. Linked images activate the enclosing link.
+The application owns resource lookup and loading. Heading level and table header styling use
 semantic colors and underlining; the current UI text contract has one font size
 per context. Wide tables keep their rich text and scroll horizontally within
 their own viewport; vertical scrolling continues to move the document.

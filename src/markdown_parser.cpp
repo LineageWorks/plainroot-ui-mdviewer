@@ -15,8 +15,19 @@ using plainroot::ui::mdviewer::decode_entity;
 using plainroot::ui::mdviewer::replacement_character;
 
 std::string attribute_text(const MD_ATTRIBUTE& attribute) {
-  return std::string(attribute.text == nullptr ? "" : attribute.text,
-                     attribute.size);
+  std::string result;
+  if (!attribute.text || !attribute.size) return result;
+  for (size_t i = 0; attribute.substr_offsets[i] < attribute.size; ++i) {
+    const auto begin = attribute.substr_offsets[i];
+    const auto end = attribute.substr_offsets[i + 1];
+    std::string_view part(attribute.text + begin, end - begin);
+    switch (attribute.substr_types[i]) {
+      case MD_TEXT_ENTITY: result += decode_entity(part); break;
+      case MD_TEXT_NULLCHAR: result += replacement_character(); break;
+      default: result += part; break;
+    }
+  }
+  return result;
 }
 
 void record_failure(parse_state* state, plainroot_ui_result_v1 failure) {
@@ -52,15 +63,19 @@ void append_run(parse_state* state, std::string_view text,
                 const std::string& uri) {
   node* target = current_text_node(state);
   if (target == nullptr || text.empty()) return;
+  if (state->image_depth) {
+    target->runs.back().text.append(text);
+    return;
+  }
   if (!target->runs.empty()) {
     auto& last = target->runs.back();
     if (last.color == color && last.decorations == decorations &&
-        last.uri == uri) {
+        last.uri == uri && !last.image_source) {
       last.text.append(text);
       return;
     }
   }
-  target->runs.push_back({std::string(text), uri, color, decorations});
+  target->runs.push_back({std::string(text), uri, color, decorations, std::nullopt});
 }
 
 bool block_node(MD_BLOCKTYPE type, void* detail, node* result) {
@@ -189,6 +204,11 @@ int enter_span(MD_SPANTYPE type, void* detail, void* userdata) {
         break;
       case MD_SPAN_IMG:
         style.color = PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3;
+        if (state->image_depth++ == 0) {
+          if (auto* target = current_text_node(state))
+            target->runs.push_back({{}, style.uri, style.color, style.decorations,
+                attribute_text(static_cast<const MD_SPAN_IMG_DETAIL*>(detail)->src)});
+        }
         break;
       default:
         break;
@@ -198,7 +218,6 @@ int enter_span(MD_SPANTYPE type, void* detail, void* userdata) {
 }
 
 int leave_span(MD_SPANTYPE type, void* detail, void* userdata) {
-  (void)type;
   (void)detail;
   auto* state = static_cast<parse_state*>(userdata);
   return safely(state, [&] {
@@ -206,6 +225,7 @@ int leave_span(MD_SPANTYPE type, void* detail, void* userdata) {
       record_failure(state, PLAINROOT_UI_RESULT_INTERNAL_ERROR);
       throw 1;
     }
+    if (type == MD_SPAN_IMG) --state->image_depth;
     state->span_stack.pop_back();
   });
 }

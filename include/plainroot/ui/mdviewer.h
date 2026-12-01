@@ -40,6 +40,25 @@ typedef struct plainroot_ui_mdviewer_options_v1 {
   void *user_data;
 } plainroot_ui_mdviewer_options_v1;
 
+/* Called synchronously during document creation. The application resolves
+ * the destination in its own document context and retains ownership of the
+ * returned renderer resource. Return zero to display the alternative text. */
+typedef int (*plainroot_ui_mdviewer_resolve_image_fn)(
+    void *user_data, const char *destination, uint32_t destination_length,
+    plainroot_render_image_id *image, float *width, float *height);
+
+typedef struct plainroot_ui_mdviewer_options_v2 {
+  uint32_t struct_size;
+  plainroot_ui_mdviewer_options_v1 base;
+  plainroot_ui_mdviewer_resolve_image_fn resolve_image;
+} plainroot_ui_mdviewer_options_v2;
+
+PLAINROOT_UI_MDVIEWER_API plainroot_ui_result_v1
+plainroot_ui_mdviewer_create_v2(
+    plainroot_ui_context *context, const char *markdown_utf8,
+    uint32_t markdown_length, const plainroot_ui_mdviewer_options_v2 *options,
+    plainroot_ui_widget **root);
+
 /* Parses UTF-8 CommonMark and creates a renderer-neutral widget subtree owned
  * by context. Tables, strikethrough, and task lists are enabled when options
  * is NULL. Raw HTML is always treated as inert text. The result root is

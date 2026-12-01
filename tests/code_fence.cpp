@@ -26,9 +26,15 @@ struct Emission {
   float x;
 };
 
-std::vector<Emission> emit_fence(std::string_view label, std::string_view source,
+struct ImageReview {
+  unsigned resolved = 0;
+  std::vector<std::string> requested;
+  std::string activated;
+};
+
+std::vector<Emission> emit_document(std::string_view markdown,
                                  const std::vector<char>& font,
-                                 uint32_t direction = PLAINROOT_UI_TEXT_LTR) {
+                                 uint32_t direction, ImageReview* images = nullptr) {
   plainroot_ui_context_options_v1 options{};
   options.struct_size = sizeof(options);
   options.font_data = font.data();
@@ -39,13 +45,27 @@ std::vector<Emission> emit_fence(std::string_view label, std::string_view source
       context(plainroot_ui_context_create_v1(&options), plainroot_ui_context_destroy);
   check(context != nullptr, "create fixture UI context");
 
-  std::string markdown = "```";
-  markdown += label;
-  markdown += '\n';
-  markdown += source;
-  markdown += "```\n";
   plainroot_ui_widget* root = nullptr;
-  check(plainroot_ui_mdviewer_create_v1(context.get(), markdown.data(), markdown.size(), nullptr, &root) ==
+  plainroot_ui_mdviewer_options_v2 settings{};
+  settings.struct_size = sizeof(settings);
+  settings.base.struct_size = sizeof(settings.base);
+  settings.base.user_data = images;
+  settings.base.link_activated = [](void* data, const char* uri, uint32_t length) {
+    static_cast<ImageReview*>(data)->activated.assign(uri, length);
+  };
+  settings.resolve_image = [](void* data, const char* uri, uint32_t size,
+                              plainroot_render_image_id* id, float* width, float* height) {
+    auto* review = static_cast<ImageReview*>(data);
+    review->requested.emplace_back(uri, size);
+    *id = 42;
+    *width = review->requested.back() == "invalid" ? -5 : 32;
+    *height = 16;
+    return static_cast<int>(review->requested.back() != "missing");
+  };
+  const auto result = images
+      ? plainroot_ui_mdviewer_create_v2(context.get(), markdown.data(), markdown.size(), &settings, &root)
+      : plainroot_ui_mdviewer_create_v1(context.get(), markdown.data(), markdown.size(), nullptr, &root);
+  check(result ==
         PLAINROOT_UI_RESULT_OK &&
         plainroot_ui_context_set_root_v1(context.get(), root) == PLAINROOT_UI_RESULT_OK,
         "mount the Markdown fence");
@@ -63,6 +83,21 @@ std::vector<Emission> emit_fence(std::string_view label, std::string_view source
     command.struct_size = sizeof(command);
     command.base.struct_size = sizeof(command.base);
     check(plainroot_render_command_list_v2_get(commands.get(), index, &command), "read emitted command");
+    if (images && command.base.type == PLAINROOT_RENDER_COMMAND_IMAGE) {
+      check(command.image_id == 42 && command.base.width == 32 && command.base.height == 16,
+            "emit the borrowed image using its logical dimensions");
+      if (images->resolved++ == 0) {
+        plainroot_ui_event_v1 pointer{};
+        pointer.struct_size = sizeof(pointer);
+        pointer.x = command.base.x + 10;
+        pointer.y = command.base.y + 8;
+        for (auto type : {PLAINROOT_UI_EVENT_POINTER_DOWN, PLAINROOT_UI_EVENT_POINTER_UP}) {
+          pointer.type = type;
+          check(plainroot_ui_context_handle_event_v1(context.get(), &pointer) == PLAINROOT_UI_RESULT_OK,
+                "dispatch the linked image click");
+        }
+      }
+    }
     if (command.layout == nullptr) continue;
     uint32_t count = 0;
     const auto* text = plainroot_render_text_layout_utf8(command.layout, &count);
@@ -70,6 +105,12 @@ std::vector<Emission> emit_fence(std::string_view label, std::string_view source
     output.push_back({std::string(text, count), {color[0], color[1], color[2], color[3]}, command.base.x});
   }
   return output;
+}
+
+std::vector<Emission> emit_fence(std::string_view label, std::string_view source,
+                                 const std::vector<char>& font,
+                                 uint32_t direction = PLAINROOT_UI_TEXT_LTR) {
+  return emit_document("```" + std::string(label) + "\n" + std::string(source) + "```\n", font, direction);
 }
 
 std::set<std::array<float, 4>> colors(const std::vector<Emission>& output) {
@@ -87,6 +128,17 @@ int main(int argc, char** argv) {
     const std::vector<char> font{std::istreambuf_iterator<char>(font_file),
                                  std::istreambuf_iterator<char>()};
     check(!font.empty(), "load the fixture font");
+    ImageReview images;
+    auto paragraph = emit_document(
+        "Before [![**diagram**](a&amp;b)](details) ![](empty) "
+        "![fallback](missing) ![bad](invalid) after", font, PLAINROOT_UI_TEXT_LTR, &images);
+    std::string shown;
+    for (const auto& emission : paragraph) shown += emission.text;
+    check(images.resolved == 2 && images.activated == "details" &&
+          images.requested == std::vector<std::string>{"a&b", "empty", "missing", "invalid"} &&
+          shown.find("fallback") != std::string::npos && shown.find("bad") != std::string::npos &&
+          shown.find("diagram") == std::string::npos && shown.ends_with("after"),
+          "resolve linked and decorative images, preserve surrounding text and unresolved alternatives");
     constexpr std::string_view cpp = "café();\n/* café */\nconstexpr int width = 42;\n";
     const auto colored = emit_fence("c++", cpp, font);
     check(colors(colored).size() >= 3, "the labeled fence emits different semantic colors");

@@ -12,6 +12,7 @@
 namespace {
 
 using plainroot::ui::mdviewer::inline_run;
+using plainroot::ui::mdviewer::viewer_options;
 using plainroot::ui::mdviewer::node;
 using plainroot::ui::mdviewer::node_kind;
 
@@ -47,7 +48,7 @@ struct CodeSpans {
 };
 
 plainroot_ui_widget* make_code_block(plainroot_ui_context* context, const node& source,
-                                     const plainroot_ui_mdviewer_options_v1& options) {
+                                     const viewer_options& options) {
   auto* block = plainroot_ui_code_block_create_v1(
       context, source.literal.data(), static_cast<uint32_t>(source.literal.size()),
       options.code_viewport_width, options.code_visible_lines, 0.0F);
@@ -101,11 +102,13 @@ plainroot_ui_widget* box(plainroot_ui_context* context, uint32_t axis,
 
 plainroot_ui_widget* make_inline(plainroot_ui_context* context,
                                const node& source,
-                               const plainroot_ui_mdviewer_options_v1& options,
+                               const viewer_options& options,
                                uint32_t heading_level = 0,
                                bool table_header = false) {
   auto* paragraph = plainroot_ui_rich_text_create_v1(context, 0.0F, 0.0F);
   if (paragraph == nullptr) return nullptr;
+  std::vector<plainroot_ui_rich_text_span_v2> spans;
+  spans.reserve(source.runs.size());
   for (const auto& run : source.runs) {
     uint32_t color = run.color;
     uint32_t decorations = run.decorations;
@@ -121,23 +124,38 @@ plainroot_ui_widget* make_inline(plainroot_ui_context* context,
     const bool interactive = !run.uri.empty() &&
                              options.link_activated != nullptr;
     const char* uri = interactive ? run.uri.data() : nullptr;
-    const auto result = plainroot_ui_rich_text_append_v1(
-        paragraph, run.text.data(), static_cast<uint32_t>(run.text.size()),
-        color, decorations, uri,
-        interactive ? static_cast<uint32_t>(run.uri.size()) : 0u,
-        uri == nullptr ? nullptr : options.link_activated,
-        options.user_data);
-    if (result != PLAINROOT_UI_RESULT_OK) return nullptr;
+    plainroot_ui_rich_text_span_v2 span{};
+    span.struct_size = sizeof(span);
+    span.base = {sizeof(span.base), run.text.data(), static_cast<uint32_t>(run.text.size()),
+                 color, decorations, uri, interactive ? static_cast<uint32_t>(run.uri.size()) : 0u,
+                 interactive ? options.link_activated : nullptr, options.user_data};
+    if (run.image_source && options.resolve_image) {
+      plainroot_render_image_id image = 0;
+      float width = 0, height = 0;
+      const auto& destination = *run.image_source;
+      if (options.resolve_image(options.user_data, destination.data(), destination.size(),
+                                &image, &width, &height) && image &&
+          std::isfinite(width) && width > 0 && width <= 16384 &&
+          std::isfinite(height) && height > 0 && height <= 16384) {
+        span.image_id = image;
+        span.image_width = width;
+        span.image_height = height;
+      }
+    }
+    spans.push_back(span);
   }
+  if (!spans.empty() && plainroot_ui_rich_text_append_spans_v2(
+          paragraph, spans.data(), spans.size()) != PLAINROOT_UI_RESULT_OK)
+    return nullptr;
   return paragraph;
 }
 
 plainroot_ui_widget* build_node(plainroot_ui_context* context, const node& source,
-                              const plainroot_ui_mdviewer_options_v1& options);
+                              const viewer_options& options);
 
 bool append_children(plainroot_ui_context* context, plainroot_ui_widget* parent,
                      const node& source,
-                     const plainroot_ui_mdviewer_options_v1& options) {
+                     const viewer_options& options) {
   for (const auto& child : source.children) {
     auto* widget = build_node(context, child, options);
     if (widget == nullptr || !attach(parent, widget)) return false;
@@ -147,7 +165,7 @@ bool append_children(plainroot_ui_context* context, plainroot_ui_widget* parent,
 
 plainroot_ui_widget* build_list_item(
     plainroot_ui_context* context, const node& item,
-    const plainroot_ui_mdviewer_options_v1& options,
+    const viewer_options& options,
     const std::string& marker) {
   auto* row = box(context, PLAINROOT_UI_AXIS_HORIZONTAL, 8.0F);
   auto* marker_widget = plainroot_ui_label_create_v1(
@@ -173,7 +191,7 @@ plainroot_ui_widget* build_list_item(
 
 plainroot_ui_widget* build_table(plainroot_ui_context* context,
                                const node& source,
-                               const plainroot_ui_mdviewer_options_v1& options) {
+                               const viewer_options& options) {
   const uint32_t columns = std::clamp(source.table_columns, 1u, 64u);
   auto* grid = plainroot_ui_grid_create_v1(
       context, columns, options.block_spacing * 0.5F,
@@ -199,7 +217,7 @@ plainroot_ui_widget* build_table(plainroot_ui_context* context,
 }
 
 plainroot_ui_widget* build_node(plainroot_ui_context* context, const node& source,
-                              const plainroot_ui_mdviewer_options_v1& options) {
+                              const viewer_options& options) {
   switch (source.kind) {
     case node_kind::document: {
       auto* document = box(context, PLAINROOT_UI_AXIS_VERTICAL,
@@ -329,7 +347,7 @@ namespace plainroot::ui::mdviewer {
 
 plainroot_ui_widget* build_widget_tree(
     plainroot_ui_context* context, const node& document,
-    const plainroot_ui_mdviewer_options_v1& options) {
+    const viewer_options& options) {
   return build_node(context, document, options);
 }
 
@@ -339,16 +357,16 @@ extern "C" uint32_t plainroot_ui_mdviewer_abi_version(void) {
   return PLAINROOT_UI_MDVIEWER_ABI_VERSION;
 }
 
-extern "C" plainroot_ui_result_v1 plainroot_ui_mdviewer_create_v1(
+static plainroot_ui_result_v1 create_document(
     plainroot_ui_context* context, const char* markdown_utf8,
     uint32_t markdown_length, const plainroot_ui_mdviewer_options_v1* options,
-    plainroot_ui_widget** root) {
+    plainroot_ui_mdviewer_resolve_image_fn resolve, plainroot_ui_widget** root) {
   if (context == nullptr ||
       (markdown_length != 0 && markdown_utf8 == nullptr) || root == nullptr ||
       !valid_options(options))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
-    auto config = options == nullptr ? default_options() : *options;
+    viewer_options config{options == nullptr ? default_options() : *options, resolve};
     if (config.block_spacing == 0.0F) config.block_spacing = 12.0F;
     if (config.code_viewport_width == 0.0F)
       config.code_viewport_width = 640.0F;
@@ -369,4 +387,19 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_mdviewer_create_v1(
   } catch (...) {
     return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_mdviewer_create_v1(
+    plainroot_ui_context* context, const char* markdown, uint32_t length,
+    const plainroot_ui_mdviewer_options_v1* options, plainroot_ui_widget** root) {
+  return create_document(context, markdown, length, options, nullptr, root);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_mdviewer_create_v2(
+    plainroot_ui_context* context, const char* markdown, uint32_t length,
+    const plainroot_ui_mdviewer_options_v2* options, plainroot_ui_widget** root) {
+  if (options && options->struct_size < sizeof(*options))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  return create_document(context, markdown, length, options ? &options->base : nullptr,
+                         options ? options->resolve_image : nullptr, root);
 }

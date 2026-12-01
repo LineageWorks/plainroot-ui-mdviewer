@@ -5,6 +5,7 @@
 #include <md4c.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,7 @@ struct inline_run {
   std::string uri;
   uint32_t color = PLAINROOT_UI_COLOR_ON_SURFACE_V3;
   uint32_t decorations = 0;
+  std::optional<std::string> image_source;
 };
 
 struct node {
@@ -54,7 +56,12 @@ struct span_style {
   uint32_t decorations = 0;
 };
 
+struct viewer_options : plainroot_ui_mdviewer_options_v1 {
+  plainroot_ui_mdviewer_resolve_image_fn resolve_image;
+};
+
 struct parse_state {
+  size_t image_depth = 0;
   node document;
   std::vector<node*> block_stack;
   std::vector<MD_BLOCKTYPE> block_types;
@@ -69,6 +76,6 @@ std::string replacement_character();
 std::string decode_entity(std::string_view text);
 plainroot_ui_widget *build_widget_tree(
     plainroot_ui_context *context, const node& document,
-    const plainroot_ui_mdviewer_options_v1& options);
+    const viewer_options& options);
 
 }  // namespace plainroot::ui::mdviewer
