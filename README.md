@@ -19,6 +19,9 @@ Link activation is delegated to the application. The viewer does not open
 links, load image URLs, or resolve document-relative paths. The supplied source
 must be UTF-8 Markdown.
 
+Markdown tables use an aligned grid for up to 256 columns. Wider tables
+retain every cell in separate rows within the horizontal scroll area.
+
 ## Styling
 
 Markdown widgets receive stable `plainroot-md-*` style classes. These classes

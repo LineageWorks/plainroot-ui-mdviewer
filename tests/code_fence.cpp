@@ -65,8 +65,7 @@ std::vector<Emission> emit_document(std::string_view markdown,
   const auto result = images
       ? plainroot_ui_mdviewer_create_v2(context.get(), markdown.data(), markdown.size(), &settings, &root)
       : plainroot_ui_mdviewer_create_v1(context.get(), markdown.data(), markdown.size(), nullptr, &root);
-  check(result ==
-        PLAINROOT_UI_RESULT_OK &&
+  check(result == PLAINROOT_UI_RESULT_OK &&
         plainroot_ui_context_set_root_v1(context.get(), root) == PLAINROOT_UI_RESULT_OK,
         "mount the Markdown fence");
 
@@ -128,6 +127,30 @@ int main(int argc, char** argv) {
     const std::vector<char> font{std::istreambuf_iterator<char>(font_file),
                                  std::istreambuf_iterator<char>()};
     check(!font.empty(), "load the fixture font");
+    const auto table = [](unsigned columns) {
+      std::string header = "|", separator = "|", body = "|";
+      for (unsigned i = 0; i < columns; ++i) {
+        header += (i ? "h|" : "Header|");
+        separator += "---|";
+        body += (i ? "b|" : "Body|");
+      }
+      return header + "\n" + separator + "\n" + body + "\n";
+    };
+    const auto first_column_aligned = [](const std::vector<Emission>& cells) {
+      const auto first = [&](std::string_view text) {
+        return std::find_if(cells.begin(), cells.end(),
+                            [&](const Emission& item) { return item.text == text; });
+      };
+      const auto header = first("Header"), body = first("Body");
+      return header != cells.end() && body != cells.end() && header->x == body->x;
+    };
+    check(first_column_aligned(emit_document(table(65), font, PLAINROOT_UI_TEXT_LTR)),
+          "the first body cell stays under the first header in a 65-column table");
+    const auto wide = emit_document(table(257) + "\nFollowing paragraph", font, PLAINROOT_UI_TEXT_LTR);
+    std::string wide_text;
+    for (const auto& emission : wide) wide_text += emission.text;
+    check(first_column_aligned(wide) && wide_text.ends_with("Following paragraph"),
+          "tables wider than the grid preserve their rows and the following paragraph");
     ImageReview images;
     auto paragraph = emit_document(
         "Before [![**diagram**](a&amp;b)](details) ![](empty) "

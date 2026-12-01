@@ -105,7 +105,9 @@ plainroot_ui_widget* make_inline(plainroot_ui_context* context,
                                const viewer_options& options,
                                uint32_t heading_level = 0,
                                bool table_header = false) {
-  auto* paragraph = plainroot_ui_rich_text_create_v1(context, 0.0F, 0.0F);
+  // Scrollable tables need a nonzero starting width for wrapped text cells.
+  const float preferred_width = source.kind == node_kind::table_cell ? 96.0F : 0.0F;
+  auto* paragraph = plainroot_ui_rich_text_create_v1(context, preferred_width, 0.0F);
   if (paragraph == nullptr) return nullptr;
   std::vector<plainroot_ui_rich_text_span_v2> spans;
   spans.reserve(source.runs.size());
@@ -192,27 +194,26 @@ plainroot_ui_widget* build_list_item(
 plainroot_ui_widget* build_table(plainroot_ui_context* context,
                                const node& source,
                                const viewer_options& options) {
-  const uint32_t columns = std::clamp(source.table_columns, 1u, 64u);
-  auto* grid = plainroot_ui_grid_create_v1(
-      context, columns, options.block_spacing * 0.5F,
-      options.block_spacing * 0.5F, 0.0F);
-  if (with_classes(grid, "plainroot-md-table") == nullptr) return nullptr;
+  const bool use_grid = source.table_columns <= 256;
+  auto* table = use_grid
+      ? plainroot_ui_grid_create_v1(context, source.table_columns,
+            options.block_spacing * 0.5F, options.block_spacing * 0.5F, 0.0F)
+      : box(context, PLAINROOT_UI_AXIS_VERTICAL, options.block_spacing * 0.5F);
+  if (with_classes(table, "plainroot-md-table") == nullptr) return nullptr;
   for (const auto& row : source.children) {
     if (row.kind != node_kind::table_row) continue;
+    if (!use_grid) {
+      if (!attach(table, build_node(context, row, options))) return nullptr;
+      continue;
+    }
     for (const auto& cell : row.children) {
       if (cell.kind != node_kind::table_cell) continue;
-      auto* content = make_inline(context, cell, options, 0,
-                                  cell.table_header);
-      const auto classes = cell.table_header
-          ? "plainroot-md-table-cell plainroot-md-table-header"
-          : "plainroot-md-table-cell";
-      if (with_classes(content, classes) == nullptr || !attach(grid, content))
-        return nullptr;
+      if (!attach(table, build_node(context, cell, options))) return nullptr;
     }
   }
   auto* scroll_area = plainroot_ui_horizontal_scroll_area_create_v1(
       context, 0.0F, 0.0F);
-  if (scroll_area == nullptr || !attach(scroll_area, grid)) return nullptr;
+  if (scroll_area == nullptr || !attach(scroll_area, table)) return nullptr;
   return scroll_area;
 }
 
