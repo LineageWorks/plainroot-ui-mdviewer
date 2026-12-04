@@ -112,6 +112,51 @@ std::vector<Emission> emit_fence(std::string_view label, std::string_view source
   return emit_document("```" + std::string(label) + "\n" + std::string(source) + "```\n", font, direction);
 }
 
+void check_wrapped_code(const std::vector<char>& font) {
+  plainroot_ui_context_options_v1 options{};
+  options.struct_size = sizeof(options);
+  options.font_data = font.data();
+  options.font_data_size = font.size();
+  options.language = "ar";
+  options.text_direction = PLAINROOT_UI_TEXT_RTL;
+  const std::unique_ptr<plainroot_ui_context, decltype(&plainroot_ui_context_destroy)>
+      context(plainroot_ui_context_create_v1(&options), plainroot_ui_context_destroy);
+  check(context != nullptr, "create wrapped-code context");
+  const std::string source = "const alpha = 123; const beta = 456; const gamma = 789;";
+  auto* block = plainroot_ui_mdviewer_code_block_create_v1(
+      context.get(), source.data(), source.size(), "typescript", 120, 0);
+  auto* root = plainroot_ui_box_create_v1(context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  check(block && root && plainroot_ui_widget_add_child_v1(root, block) == PLAINROOT_UI_RESULT_OK &&
+            plainroot_ui_context_set_root_v1(context.get(), root) == PLAINROOT_UI_RESULT_OK,
+        "create wrapped source block");
+  plainroot_ui_accessibility_info_v1 info{};
+  info.struct_size = sizeof(info);
+  check(plainroot_ui_widget_accessibility_v1(block, &info) == PLAINROOT_UI_RESULT_OK &&
+            info.role == PLAINROOT_UI_WIDGET_RICH_TEXT,
+        "wrapped source is selectable rich text");
+  const plainroot_ui_rect_v1 bounds{sizeof(bounds), 0, 0, 120, 400};
+  const std::unique_ptr<plainroot_render_command_list_v2,
+      decltype(&plainroot_render_command_list_v2_destroy)> commands(
+      plainroot_render_command_list_v2_create(), plainroot_render_command_list_v2_destroy);
+  check(commands && plainroot_ui_context_layout_v1(context.get(), &bounds) == PLAINROOT_UI_RESULT_OK &&
+            plainroot_ui_context_emit_v1(context.get(), commands.get()) == PLAINROOT_UI_RESULT_OK,
+        "lay out and render wrapped source");
+  std::set<float> rows;
+  std::set<std::array<float, 4>> text_colors;
+  for (size_t i = 0; i < plainroot_render_command_list_v2_count(commands.get()); ++i) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    command.base.struct_size = sizeof(command.base);
+    check(plainroot_render_command_list_v2_get(commands.get(), i, &command), "read code command");
+    if (!command.layout) continue;
+    rows.insert(command.base.y);
+    text_colors.insert({command.base.color[0], command.base.color[1],
+                        command.base.color[2], command.base.color[3]});
+  }
+  check(rows.size() > 1 && text_colors.size() > 1,
+        "source wraps to multiple rows and retains syntax colors");
+}
+
 std::set<std::array<float, 4>> colors(const std::vector<Emission>& output) {
   std::set<std::array<float, 4>> result;
   for (const auto& item : output) result.insert(item.color);
@@ -127,6 +172,7 @@ int main(int argc, char** argv) {
     const std::vector<char> font{std::istreambuf_iterator<char>(font_file),
                                  std::istreambuf_iterator<char>()};
     check(!font.empty(), "load the fixture font");
+    check_wrapped_code(font);
     const auto table = [](unsigned columns) {
       std::string header = "|", separator = "|", body = "|";
       for (unsigned i = 0; i < columns; ++i) {

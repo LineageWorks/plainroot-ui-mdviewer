@@ -61,7 +61,10 @@ plainroot_ui_mdviewer_create_v2(
 
 /* Create a standalone, selectable source block using the same syntax colors
  * as a fenced code block. The UTF-8 text is literal and copied. language is a
- * NUL-terminated fence language label. Unknown languages use one text color. */
+ * NUL-terminated fence language label. Unknown languages use one text color.
+ * A positive visible_lines creates a fixed-height scrollable code block;
+ * zero creates selectable rich text that wraps at viewport_width. Both force
+ * left-to-right code layout, including in right-to-left contexts. */
 PLAINROOT_UI_MDVIEWER_API plainroot_ui_widget*
 plainroot_ui_mdviewer_code_block_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t length,

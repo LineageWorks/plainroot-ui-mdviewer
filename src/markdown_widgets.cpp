@@ -50,12 +50,25 @@ struct CodeSpans {
 plainroot_ui_widget* make_code_block(plainroot_ui_context* context, std::string_view literal,
                                     std::string_view language_label,
                                     float width, uint32_t visible_lines) {
-  auto* block = plainroot_ui_code_block_create_v1(
-      context, literal.data(), static_cast<uint32_t>(literal.size()),
-      width, visible_lines, 0.0F);
+  auto* block = visible_lines == 0
+      ? plainroot_ui_rich_text_create_v1(context, width, 0.0F)
+      : plainroot_ui_code_block_create_v1(
+            context, literal.data(), static_cast<uint32_t>(literal.size()),
+            width, visible_lines, 0.0F);
   if (block == nullptr ||
       plainroot_ui_widget_set_text_direction_v1(block, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
+  plainroot_ui_widget* content = block;
+  if (visible_lines == 0) {
+    if (plainroot_ui_rich_text_append_v1(
+            content, literal.data(), static_cast<uint32_t>(literal.size()),
+            PLAINROOT_UI_COLOR_ON_SURFACE_V3, PLAINROOT_UI_RICH_TEXT_CODE,
+            nullptr, 0, nullptr, nullptr) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
+  } else if (plainroot_ui_code_block_get_text_widget_v1(block, &content) !=
+             PLAINROOT_UI_RESULT_OK) {
+    return nullptr;
+  }
   const auto language = plainroot_source_language_from_label_v1(language_label.data(), language_label.size());
   if (!plainroot_source_supports_highlighting_v1(language)) return block;
   CodeSpans styled{literal, {}};
@@ -73,9 +86,7 @@ plainroot_ui_widget* make_code_block(plainroot_ui_context* context, std::string_
       }, &styled);
   if (result != PLAINROOT_SOURCE_OK || styled.spans.empty()) return block;
   styled.append(literal.size(), PLAINROOT_UI_COLOR_ON_SURFACE_V3);
-  plainroot_ui_widget* content = nullptr;
-  if (plainroot_ui_code_block_get_text_widget_v1(block, &content) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_rich_text_clear_v1(content) != PLAINROOT_UI_RESULT_OK ||
+  if (plainroot_ui_rich_text_clear_v1(content) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_rich_text_append_spans_v1(content, styled.spans.data(), styled.spans.size()) !=
           PLAINROOT_UI_RESULT_OK)
     return nullptr;
@@ -412,7 +423,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_mdviewer_code_block_create_v1(
     plainroot_ui_context* context, const char* utf8, uint32_t length,
     const char* language, float viewport_width, uint32_t visible_lines) {
   if (!context || !utf8 || !language || !std::isfinite(viewport_width) ||
-      viewport_width <= 0 || visible_lines == 0)
+      viewport_width <= 0)
     return nullptr;
   try {
     return with_classes(make_code_block(context, {utf8, length}, language,
