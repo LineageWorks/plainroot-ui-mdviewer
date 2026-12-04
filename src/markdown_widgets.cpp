@@ -47,18 +47,19 @@ struct CodeSpans {
   }
 };
 
-plainroot_ui_widget* make_code_block(plainroot_ui_context* context, const node& source,
-                                     const viewer_options& options) {
+plainroot_ui_widget* make_code_block(plainroot_ui_context* context, std::string_view literal,
+                                    std::string_view language_label,
+                                    float width, uint32_t visible_lines) {
   auto* block = plainroot_ui_code_block_create_v1(
-      context, source.literal.data(), static_cast<uint32_t>(source.literal.size()),
-      options.code_viewport_width, options.code_visible_lines, 0.0F);
+      context, literal.data(), static_cast<uint32_t>(literal.size()),
+      width, visible_lines, 0.0F);
   if (block == nullptr ||
       plainroot_ui_widget_set_text_direction_v1(block, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
-  const auto language = plainroot_source_language_from_label_v1(source.detail.data(), source.detail.size());
+  const auto language = plainroot_source_language_from_label_v1(language_label.data(), language_label.size());
   if (!plainroot_source_supports_highlighting_v1(language)) return block;
-  CodeSpans styled{source.literal, {}};
-  const auto result = plainroot_source_highlight_v1(language, source.literal.data(), source.literal.size(),
+  CodeSpans styled{literal, {}};
+  const auto result = plainroot_source_highlight_v1(language, literal.data(), literal.size(),
       [](const plainroot_source_token_v1* token, void* data) -> int {
         auto& code = *static_cast<CodeSpans*>(data);
         if (code.spans.size() >= 8192) return 0;
@@ -71,7 +72,7 @@ plainroot_ui_widget* make_code_block(plainroot_ui_context* context, const node& 
         return 1;
       }, &styled);
   if (result != PLAINROOT_SOURCE_OK || styled.spans.empty()) return block;
-  styled.append(source.literal.size(), PLAINROOT_UI_COLOR_ON_SURFACE_V3);
+  styled.append(literal.size(), PLAINROOT_UI_COLOR_ON_SURFACE_V3);
   plainroot_ui_widget* content = nullptr;
   if (plainroot_ui_code_block_get_text_widget_v1(block, &content) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_rich_text_clear_v1(content) != PLAINROOT_UI_RESULT_OK ||
@@ -237,7 +238,8 @@ plainroot_ui_widget* build_node(plainroot_ui_context* context, const node& sourc
                           classes);
     }
     case node_kind::code_block:
-      return with_classes(make_code_block(context, source, options),
+      return with_classes(make_code_block(context, source.literal, source.detail,
+                                          options.code_viewport_width, options.code_visible_lines),
           "plainroot-md-code-block");
     case node_kind::quote:
     case node_kind::admonition: {
@@ -403,4 +405,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_mdviewer_create_v2(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   return create_document(context, markdown, length, options ? &options->base : nullptr,
                          options ? options->resolve_image : nullptr, root);
+}
+
+
+extern "C" plainroot_ui_widget* plainroot_ui_mdviewer_code_block_create_v1(
+    plainroot_ui_context* context, const char* utf8, uint32_t length,
+    const char* language, float viewport_width, uint32_t visible_lines) {
+  if (!context || !utf8 || !language || !std::isfinite(viewport_width) ||
+      viewport_width <= 0 || visible_lines == 0)
+    return nullptr;
+  try {
+    return with_classes(make_code_block(context, {utf8, length}, language,
+                                        viewport_width, visible_lines),
+                        "plainroot-md-code-block");
+  } catch (const std::bad_alloc&) {
+    return nullptr;
+  }
 }

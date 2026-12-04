@@ -59,6 +59,8 @@ and semantic theme roles. Unlabeled and unsupported fences use the standard code
 color. Fences beyond the shared analysis limit or the viewer's span budget
 remain readable in the standard code color.
 Code blocks use left-to-right layout inside either document direction.
+Use `plainroot_ui_mdviewer_code_block_create_v1` to show a standalone file
+with the same syntax colors, passing its literal UTF-8 source and language ID.
 
 ```c
 plainroot_ui_widget *document = NULL;

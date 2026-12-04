@@ -59,6 +59,14 @@ plainroot_ui_mdviewer_create_v2(
     uint32_t markdown_length, const plainroot_ui_mdviewer_options_v2 *options,
     plainroot_ui_widget **root);
 
+/* Create a standalone, selectable source block using the same syntax colors
+ * as a fenced code block. The UTF-8 text is literal and copied. language is a
+ * NUL-terminated fence language label. Unknown languages use one text color. */
+PLAINROOT_UI_MDVIEWER_API plainroot_ui_widget*
+plainroot_ui_mdviewer_code_block_create_v1(
+    plainroot_ui_context *context, const char *utf8, uint32_t length,
+    const char *language, float viewport_width, uint32_t visible_lines);
+
 /* Parses UTF-8 CommonMark and creates a renderer-neutral widget subtree owned
  * by context. Tables, strikethrough, and task lists are enabled when options
  * is NULL. Raw HTML is always treated as inert text. The result root is
