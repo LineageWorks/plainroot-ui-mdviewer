@@ -121,6 +121,8 @@ plainroot_ui_widget* make_inline(plainroot_ui_context* context,
   const float preferred_width = source.kind == node_kind::table_cell ? 96.0F : 0.0F;
   auto* paragraph = plainroot_ui_rich_text_create_v1(context, preferred_width, 0.0F);
   if (paragraph == nullptr) return nullptr;
+  if (options.extensions & PLAINROOT_UI_MDVIEWER_AUTO_PARAGRAPH_DIRECTION)
+    (void)plainroot_ui_widget_set_text_direction_v1(paragraph, PLAINROOT_UI_TEXT_DIRECTION_AUTO);
   std::vector<plainroot_ui_rich_text_span_v2> spans;
   spans.reserve(source.runs.size());
   for (const auto& run : source.runs) {
@@ -343,7 +345,8 @@ bool valid_options(const plainroot_ui_mdviewer_options_v1* options) {
       PLAINROOT_UI_MDVIEWER_TABLES |
       PLAINROOT_UI_MDVIEWER_STRIKETHROUGH |
       PLAINROOT_UI_MDVIEWER_TASK_LISTS |
-      PLAINROOT_UI_MDVIEWER_ADMONITIONS;
+      PLAINROOT_UI_MDVIEWER_ADMONITIONS |
+      PLAINROOT_UI_MDVIEWER_AUTO_PARAGRAPH_DIRECTION;
   return options->struct_size >= sizeof(*options) &&
          (options->extensions & ~known_extensions) == 0 &&
          std::isfinite(options->block_spacing) &&

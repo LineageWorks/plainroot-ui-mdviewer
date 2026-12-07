@@ -1,7 +1,7 @@
 project(
   'plainroot-ui-mdviewer',
   ['c', 'cpp'],
-  version: '0.3.0',
+  version: '0.3.1',
   license: 'GPL-3.0-or-later',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -28,7 +28,7 @@ if ui_source_dir != '' or ui_build_dir != ''
     link_args: ['-Wl,-rpath,' + ui_build_dir],
   )
 else
-  ui_dep = dependency('plainroot-ui', version: '>= 0.35.0')
+  ui_dep = dependency('plainroot-ui', version: '>= 0.49.1')
 endif
 
 source_dep = dependency('plainroot-source', version: '>= 0.1.0', method: 'pkg-config')
@@ -76,7 +76,7 @@ pkg.generate(
   description: 'Markdown document widgets for plainroot-ui using MD4C',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['plainroot-ui >= 0.35.0'],
+  requires: ['plainroot-ui >= 0.49.1'],
   requires_private: md4c_pkg_requires + ['plainroot-source >= 0.1.0'],
 )
 

@@ -26,6 +26,8 @@ typedef enum plainroot_ui_mdviewer_extension_v1 {
   PLAINROOT_UI_MDVIEWER_STRIKETHROUGH = 1u << 1,
   PLAINROOT_UI_MDVIEWER_TASK_LISTS = 1u << 2,
   PLAINROOT_UI_MDVIEWER_ADMONITIONS = 1u << 3,
+  /* Let prose paragraphs follow their contents. Code blocks remain LTR. */
+  PLAINROOT_UI_MDVIEWER_AUTO_PARAGRAPH_DIRECTION = 1u << 4,
 } plainroot_ui_mdviewer_extension_v1;
 
 typedef struct plainroot_ui_mdviewer_options_v1 {
